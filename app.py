@@ -1,5 +1,8 @@
 import os
 
+from dotenv import load_dotenv
+load_dotenv()
+
 from flask import Flask, render_template
 from flask_login import current_user
 from extensions import db, login_manager
@@ -47,6 +50,9 @@ with app.app_context():
             db.session.commit()
     if "image_data" not in item_columns:
         db.session.execute(text("ALTER TABLE items ADD COLUMN image_data LONGBLOB NULL"))
+        db.session.commit()
+    if "ai_risk_level" not in item_columns:
+        db.session.execute(text("ALTER TABLE items ADD COLUMN ai_risk_level VARCHAR(10) NULL"))
         db.session.commit()
 
 os.makedirs(os.path.join(app.root_path, "static", "uploads", "items"), exist_ok=True)
@@ -145,11 +151,13 @@ from routes.auth import auth_bp
 from routes.auctions import auctions_bp
 from routes.search import search_bp
 from routes.admin import admin_bp
+from routes.ai import ai_bp
 
 app.register_blueprint(auth_bp)
 app.register_blueprint(auctions_bp)
 app.register_blueprint(search_bp)
 app.register_blueprint(admin_bp)
+app.register_blueprint(ai_bp)
 
 
 if __name__ == "__main__":

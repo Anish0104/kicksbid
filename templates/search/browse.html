@@ -190,6 +190,24 @@
         </div>
     </div>
 
+    <!-- AI semantic search — natural language queries parsed by Claude into structured filters -->
+    <div class="card p-3 mb-3 fade-in-up" style="animation-delay:0.06s;border-radius:1rem;background:rgba(255,255,255,0.84);border:1px solid rgba(18,19,22,0.12);">
+        <div class="d-flex gap-2 align-items-center">
+            <span style="font-size:0.72rem;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#5d6471;white-space:nowrap;">Search with AI</span>
+            <input type="text" id="ai-search-input" class="form-control form-control-sm" placeholder='Try "used Jordans under $150 in size 10" or "Nike Air Force 1 white"'>
+            <button type="button" class="btn btn-primary btn-sm px-3" id="ai-search-btn" onclick="runSemanticSearch()" style="white-space:nowrap;">✦ Search</button>
+        </div>
+        <div id="ai-search-status" class="text-muted small mt-1" style="display:none;"></div>
+        <!-- AI results panel -->
+        <div id="ai-search-results" style="display:none;" class="mt-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="text-muted small" id="ai-results-label"></span>
+                <button type="button" class="btn btn-sm btn-link text-muted p-0" onclick="clearAiResults()">Clear</button>
+            </div>
+            <div id="ai-results-grid" class="row g-2"></div>
+        </div>
+    </div>
+
     <div class="browse-filter-panel fade-in-up" style="animation-delay:0.1s;">
         <form method="GET" class="row g-3 align-items-end">
             <div class="col-lg-4">
@@ -358,4 +376,84 @@
         </div>
     {% endif %}
 </div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+function runSemanticSearch() {
+    const query = document.getElementById('ai-search-input').value.trim();
+    if (!query) return;
+
+    const btn    = document.getElementById('ai-search-btn');
+    const status = document.getElementById('ai-search-status');
+    btn.disabled = true;
+    btn.textContent = '…';
+    status.style.display = '';
+    status.textContent = 'Claude is parsing your query…';
+    document.getElementById('ai-search-results').style.display = 'none';
+
+    fetch('/api/semantic-search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query }),
+    })
+    .then(r => r.json())
+    .then(data => {
+        btn.disabled = false;
+        btn.textContent = '✦ Search';
+        if (data.error) { status.textContent = 'Error: ' + data.error; return; }
+        status.style.display = 'none';
+        renderAiResults(data);
+    })
+    .catch(() => {
+        btn.disabled = false;
+        btn.textContent = '✦ Search';
+        status.textContent = 'AI search unavailable right now.';
+    });
+}
+
+function renderAiResults(data) {
+    const grid  = document.getElementById('ai-results-grid');
+    const label = document.getElementById('ai-results-label');
+    const wrap  = document.getElementById('ai-search-results');
+
+    grid.innerHTML = '';
+    label.textContent = data.count + ' result' + (data.count !== 1 ? 's' : '') + ' for your AI search';
+    wrap.style.display = '';
+
+    if (!data.results.length) {
+        grid.innerHTML = '<div class="col-12 text-muted small py-2">No open auctions match your query right now.</div>';
+        return;
+    }
+
+    data.results.forEach(item => {
+        const condLabel = item.condition.replace('_', ' ');
+        const html = `
+        <div class="col-md-4 col-sm-6">
+            <a href="${item.url}" class="text-decoration-none">
+                <div class="card h-100 p-2" style="border-radius:0.8rem;transition:box-shadow 0.2s;">
+                    <img src="${item.image_url}" alt="${item.title}"
+                         style="width:100%;height:120px;object-fit:contain;border-radius:0.6rem;background:rgba(15,23,42,0.03);">
+                    <div class="p-2">
+                        <div class="fw-bold" style="font-size:0.82rem;line-height:1.3;">${item.title}</div>
+                        <div class="text-muted" style="font-size:0.76rem;">Size ${item.us_size} · ${condLabel}</div>
+                        <div class="fw-bold mt-1" style="color:var(--kb-accent);font-size:0.9rem;">$${item.current_bid.toFixed(2)}</div>
+                    </div>
+                </div>
+            </a>
+        </div>`;
+        grid.insertAdjacentHTML('beforeend', html);
+    });
+}
+
+function clearAiResults() {
+    document.getElementById('ai-search-results').style.display = 'none';
+    document.getElementById('ai-search-input').value = '';
+    document.getElementById('ai-search-status').style.display = 'none';
+}
+
+// Allow Enter key to trigger AI search
+document.getElementById('ai-search-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); runSemanticSearch(); }
+});
+</script>
 {% endblock %}

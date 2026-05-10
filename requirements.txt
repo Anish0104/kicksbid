@@ -5,3 +5,5 @@ PyMySQL
 cryptography
 Werkzeug
 Pillow
+groq
+python-dotenv

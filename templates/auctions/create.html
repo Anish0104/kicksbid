@@ -1,4 +1,33 @@
 {% extends 'base.html' %}
+{% block extra_head %}
+<style>
+    #ai-preview-wrap { display:none; }
+    #ai-detection-note { display:none; }
+    #auth-badge { display:none; }
+    #price-suggestion { display:none; }
+    .ai-analyzing { opacity:0.6; pointer-events:none; }
+
+    .auth-badge-low  { background:rgba(34,197,94,0.12);  color:#15803d; border:1px solid rgba(34,197,94,0.3); }
+    .auth-badge-med  { background:rgba(245,158,11,0.12); color:#b45309; border:1px solid rgba(245,158,11,0.3); }
+    .auth-badge-high { background:rgba(239,68,68,0.12);  color:#b91c1c; border:1px solid rgba(239,68,68,0.3); }
+
+    #ai-image-preview {
+        max-height: 180px;
+        border-radius: 0.75rem;
+        object-fit: contain;
+        border: 1px solid rgba(15,23,42,0.1);
+        background: rgba(15,23,42,0.03);
+        padding: 0.5rem;
+    }
+    #price-suggestion {
+        border-radius: 0.75rem;
+        background: rgba(59,130,246,0.07);
+        border: 1px solid rgba(59,130,246,0.18);
+        padding: 0.85rem 1rem;
+        font-size: 0.9rem;
+    }
+</style>
+{% endblock %}
 {% block content %}
 {% set form_values = form_values if form_values is defined else {
     'title': '',
@@ -24,7 +53,10 @@
     </div>
 
     <div class="card p-4 p-md-5 fade-in-up" style="animation-delay:0.08s;">
-        <form method="POST" enctype="multipart/form-data">
+        <form method="POST" enctype="multipart/form-data" id="listing-form">
+            <!-- Hidden field stores AI-assessed risk level for backend persistence -->
+            <input type="hidden" name="ai_risk_level" id="ai_risk_level_input">
+
             <!-- Section 1: Identity -->
             <div class="d-flex align-items-center gap-3 mb-3 pb-2" style="border-bottom:1px solid rgba(15,23,42,0.08);">
                 <div class="hero-kicker mb-0">Sneaker identity</div>
@@ -32,51 +64,72 @@
             <div class="row g-3 mb-5">
                 <div class="col-12">
                     <label class="form-label fw-semibold">Title *</label>
-                    <input type="text" name="title" value="{{ form_values.title }}" class="form-control" placeholder="Enter listing title" required>
+                    <input type="text" name="title" id="field-title" value="{{ form_values.title }}" class="form-control" placeholder="Enter listing title" required>
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label fw-semibold">Brand</label>
-                    <input type="text" name="brand" value="{{ form_values.brand }}" class="form-control" placeholder="Enter brand">
+                    <label class="form-label fw-semibold">Brand *</label>
+                    <input type="text" name="brand" id="field-brand" value="{{ form_values.brand }}" class="form-control" placeholder="Enter brand" required>
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label fw-semibold">Model name</label>
-                    <input type="text" name="model_name" value="{{ form_values.model_name }}" class="form-control" placeholder="Enter model name">
+                    <label class="form-label fw-semibold">Model name *</label>
+                    <input type="text" name="model_name" id="field-model_name" value="{{ form_values.model_name }}" class="form-control" placeholder="Enter model name" required>
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label fw-semibold">Colorway</label>
-                    <input type="text" name="colorway" value="{{ form_values.colorway }}" class="form-control" placeholder="Enter colorway">
+                    <label class="form-label fw-semibold">Colorway *</label>
+                    <input type="text" name="colorway" id="field-colorway" value="{{ form_values.colorway }}" class="form-control" placeholder="Enter colorway" required>
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label fw-semibold">Style code</label>
-                    <input type="text" name="style_code" value="{{ form_values.style_code }}" class="form-control" placeholder="Enter style code">
+                    <label class="form-label fw-semibold">Style code <span class="text-muted fw-normal">(optional)</span></label>
+                    <input type="text" name="style_code" id="field-style_code" value="{{ form_values.style_code }}" class="form-control" placeholder="e.g. 555088-023">
                 </div>
                 <div class="col-md-4">
-                    <label class="form-label fw-semibold">US size</label>
-                    <input type="number" step="0.5" name="us_size" value="{{ form_values.us_size }}" class="form-control" placeholder="Enter US size">
+                    <label class="form-label fw-semibold">US size *</label>
+                    <input type="number" step="0.5" name="us_size" id="field-us_size" value="{{ form_values.us_size }}" class="form-control" placeholder="Enter US size" required>
                 </div>
                 <div class="col-md-4">
-                    <label class="form-label fw-semibold">Condition</label>
-                    <select name="condition" class="form-select">
-                        <option value="new" {% if form_values.condition == 'new' %}selected{% endif %}>New</option>
+                    <label class="form-label fw-semibold">Condition *</label>
+                    <select name="condition" id="field-condition" class="form-select" required>
+                        <option value="new"      {% if form_values.condition == 'new'      %}selected{% endif %}>New</option>
                         <option value="like_new" {% if form_values.condition == 'like_new' %}selected{% endif %}>Like New</option>
-                        <option value="used" {% if form_values.condition == 'used' %}selected{% endif %}>Used</option>
-                        <option value="good" {% if form_values.condition == 'good' %}selected{% endif %}>Good</option>
-                        <option value="fair" {% if form_values.condition == 'fair' %}selected{% endif %}>Fair</option>
+                        <option value="used"     {% if form_values.condition == 'used'     %}selected{% endif %}>Used</option>
+                        <option value="good"     {% if form_values.condition == 'good'     %}selected{% endif %}>Good</option>
+                        <option value="fair"     {% if form_values.condition == 'fair'     %}selected{% endif %}>Fair</option>
                     </select>
                 </div>
                 <div class="col-md-4">
-                    <label class="form-label fw-semibold">Category</label>
-                        <select name="category_id" class="form-select">
-                            {% for cat in categories %}
-                                <option value="{{ cat.id }}" {% if form_values.category_id == cat.id|string %}selected{% endif %}>{{ cat.full_name }}</option>
-                            {% endfor %}
-                        </select>
+                    <label class="form-label fw-semibold">Category *</label>
+                    <select name="category_id" id="field-category_id" class="form-select" required>
+                        {% for cat in categories %}
+                            <option value="{{ cat.id }}" {% if form_values.category_id == cat.id|string %}selected{% endif %}>{{ cat.full_name }}</option>
+                        {% endfor %}
+                    </select>
                 </div>
+
+                <!-- Image upload with AI preview + autofill -->
                 <div class="col-12">
                     <label class="form-label fw-semibold">Upload sneaker image</label>
-                    <input type="file" name="image_file" class="form-control" accept=".jpg,.jpeg,.png,.webp,.gif,image/*">
-                    <div class="form-text">Optional. Uploaded photos are cleaned up automatically, saved in the shared database as transparent PNGs, and may need to be chosen again if the form needs correction.</div>
+                    <input type="file" name="image_file" id="image-file-input" class="form-control" accept=".jpg,.jpeg,.png,.webp,.gif,image/*">
+                    <div class="form-text">Optional. Upload a photo to get AI-detected details and authenticity check.</div>
                 </div>
+
+                <!-- AI image preview + detection output -->
+                <div class="col-12" id="ai-preview-wrap">
+                    <div class="d-flex flex-wrap align-items-start gap-3 mt-1">
+                        <img id="ai-image-preview" src="" alt="Preview">
+                        <div class="flex-grow-1">
+                            <!-- AI detection label -->
+                            <div id="ai-detection-note" class="mb-2">
+                                <span class="badge text-bg-light border badge-pill px-3 py-2" style="font-size:0.82rem;" id="ai-label-text"></span>
+                                <span class="ms-1 text-muted small" id="ai-confidence-text"></span>
+                            </div>
+                            <!-- Authenticity badge -->
+                            <div id="auth-badge" class="badge badge-pill px-3 py-2" style="font-size:0.82rem;"></div>
+                            <div class="text-muted small mt-1" id="auth-notes-text"></div>
+                            <div class="text-muted small mt-2" id="ai-status-text">Analyzing image...</div>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="col-12">
                     <div class="form-check">
                         <input type="checkbox" name="box_included" class="form-check-input" id="boxCheck" {% if form_values.box_included %}checked{% endif %}>
@@ -84,8 +137,8 @@
                     </div>
                 </div>
                 <div class="col-12">
-                    <label class="form-label fw-semibold">Description</label>
-                    <textarea name="description" class="form-control" rows="4" placeholder="Condition details, flaws, what's included...">{{ form_values.description }}</textarea>
+                    <label class="form-label fw-semibold">Description *</label>
+                    <textarea name="description" id="field-description" class="form-control" rows="4" placeholder="Condition details, flaws, what's included..." required>{{ form_values.description }}</textarea>
                 </div>
             </div>
 
@@ -98,25 +151,38 @@
                     <label class="form-label fw-semibold">Start price *</label>
                     <div class="input-group">
                         <span class="input-group-text fw-semibold">$</span>
-                        <input type="number" step="0.01" min="0" name="start_price" value="{{ form_values.start_price }}" class="form-control" placeholder="Enter starting price" required>
+                        <input type="number" step="0.01" min="0.01" name="start_price" value="{{ form_values.start_price }}" class="form-control" placeholder="Enter starting price" required>
                     </div>
                 </div>
                 <div class="col-md-4">
                     <label class="form-label fw-semibold">Reserve price</label>
                     <div class="input-group">
                         <span class="input-group-text fw-semibold">$</span>
-                        <input type="number" step="0.01" min="0" name="reserve_price" value="{{ form_values.reserve_price }}" class="form-control" placeholder="Optional">
+                        <input type="number" step="0.01" min="0" name="reserve_price" id="field-reserve_price" value="{{ form_values.reserve_price }}" class="form-control" placeholder="Optional">
                     </div>
                     <div class="form-text">Hidden floor. Leave blank for no reserve.</div>
                 </div>
                 <div class="col-md-4">
-                    <label class="form-label fw-semibold">Bid increment</label>
+                    <label class="form-label fw-semibold">Bid increment *</label>
                     <div class="input-group">
                         <span class="input-group-text fw-semibold">$</span>
                         <input type="number" step="0.01" min="1" name="bid_increment" value="{{ form_values.bid_increment }}" class="form-control" placeholder="Enter minimum raise" required>
                     </div>
                     <div class="form-text">Minimum raise per bid.</div>
                 </div>
+
+                <!-- AI price suggestion box -->
+                <div class="col-12">
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="price-suggest-btn" onclick="fetchPriceSuggestion()">
+                        ✦ Suggest reserve price with AI
+                    </button>
+                    <div id="price-suggestion" class="mt-2">
+                        <strong id="price-range-text"></strong>
+                        <span class="text-muted ms-2 small" id="price-reasoning-text"></span>
+                        <button type="button" class="btn btn-sm btn-outline-secondary ms-2" id="use-price-btn" onclick="applyPriceSuggestion()">Use this</button>
+                    </div>
+                </div>
+
                 <div class="col-12">
                     <label class="form-label fw-semibold">Auction end date & time *</label>
                     <input type="datetime-local" name="close_time" value="{{ form_values.close_time }}" class="form-control" required>
@@ -129,4 +195,111 @@
         </form>
     </div>
 </div>
+
+<script>
+// --- AI image autofill + authenticity badge ---
+let _suggestedMin = null, _suggestedMax = null;
+
+document.getElementById('image-file-input').addEventListener('change', function () {
+    const file = this.files[0];
+    if (!file) return;
+
+    // Show inline preview immediately
+    const reader = new FileReader();
+    reader.onload = e => {
+        document.getElementById('ai-image-preview').src = e.target.result;
+        document.getElementById('ai-preview-wrap').style.display = '';
+        document.getElementById('ai-status-text').textContent = 'Analyzing image…';
+        document.getElementById('ai-detection-note').style.display = 'none';
+        document.getElementById('auth-badge').style.display = 'none';
+    };
+    reader.readAsDataURL(file);
+
+    // Send to /api/analyze-sneaker for field autofill + auth check
+    const fd = new FormData();
+    fd.append('image', file);
+
+    fetch('/api/analyze-sneaker', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(data => {
+            if (data.error) { document.getElementById('ai-status-text').textContent = 'AI analysis unavailable.'; return; }
+
+            // Autofill form fields (only if currently empty)
+            const fill = (id, val) => { const el = document.getElementById(id); if (el && !el.value && val) el.value = val; };
+            fill('field-brand',      data.brand);
+            fill('field-model_name', data.model);
+            fill('field-colorway',   data.colorway);
+            if (data.condition) {
+                const sel = document.getElementById('field-condition');
+                if (sel && !document.querySelector('#field-condition option[selected]')) sel.value = data.condition;
+            }
+
+            // Detection label
+            const labelEl = document.getElementById('ai-label-text');
+            const confEl  = document.getElementById('ai-confidence-text');
+            labelEl.textContent = 'AI detected: ' + (data.display_label || data.brand + ' ' + data.model);
+            confEl.textContent  = data.confidence ? '(' + data.confidence + ' confidence)' : '';
+            document.getElementById('ai-detection-note').style.display = '';
+
+            // Authenticity badge
+            const risk  = (data.risk_level || 'low').toLowerCase();
+            const badge = document.getElementById('auth-badge');
+            const cls   = { low: 'auth-badge-low', medium: 'auth-badge-med', high: 'auth-badge-high' }[risk] || 'auth-badge-low';
+            const label = { low: '✓ Looks Authentic', medium: '⚠ Review Recommended', high: '⚠ High Risk — Review Required' }[risk] || '✓ Looks Authentic';
+            badge.className = 'badge badge-pill px-3 py-2 ' + cls;
+            badge.textContent = label;
+            badge.style.display = '';
+            document.getElementById('auth-notes-text').textContent = data.auth_notes || '';
+
+            // Persist risk level so the backend can store it
+            document.getElementById('ai_risk_level_input').value = risk;
+            document.getElementById('ai-status-text').textContent = '';
+        })
+        .catch(() => { document.getElementById('ai-status-text').textContent = 'AI analysis unavailable.'; });
+});
+
+// --- AI price recommender ---
+function fetchPriceSuggestion() {
+    const brand = document.getElementById('field-brand').value.trim();
+    const model = document.getElementById('field-model_name').value.trim();
+    const size  = document.getElementById('field-us_size').value.trim();
+    const cond  = document.getElementById('field-condition').value;
+
+    if (!brand || !model) { alert('Fill in brand and model first.'); return; }
+
+    const btn = document.getElementById('price-suggest-btn');
+    btn.disabled = true;
+    btn.textContent = '…';
+
+    fetch('/api/price-recommend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ brand, model, size: size ? parseFloat(size) : null, condition: cond }),
+    })
+    .then(r => r.json())
+    .then(data => {
+        btn.disabled = false;
+        btn.textContent = '✦ Suggest reserve price with AI';
+        if (data.error) { alert('Price suggestion failed: ' + data.error); return; }
+
+        _suggestedMin = data.min_price;
+        _suggestedMax = data.max_price;
+        document.getElementById('price-range-text').textContent =
+            '$' + data.min_price.toFixed(0) + ' – $' + data.max_price.toFixed(0) + ' reserve';
+        document.getElementById('price-reasoning-text').textContent = data.reasoning || '';
+        document.getElementById('price-suggestion').style.display = '';
+    })
+    .catch(() => {
+        btn.disabled = false;
+        btn.textContent = '✦ Suggest reserve price with AI';
+        alert('Price suggestion unavailable right now.');
+    });
+}
+
+function applyPriceSuggestion() {
+    if (_suggestedMin !== null) {
+        document.getElementById('field-reserve_price').value = _suggestedMin.toFixed(2);
+    }
+}
+</script>
 {% endblock %}
