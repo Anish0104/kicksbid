@@ -219,7 +219,21 @@ def rep():
         .limit(25)
         .all()
     )
-    return render_template("admin/rep.html", questions=questions, users=users, bids=bids, items=items)
+    # Surface medium/high AI-flagged listings at the top of the moderation queue
+    flagged_items = (
+        Item.query.options(selectinload(Item.seller), selectinload(Item.category))
+        .filter(Item.ai_risk_level.in_(["medium", "high"]), Item.status == "open")
+        .order_by(Item.ai_risk_level.desc(), Item.created_at.desc())
+        .all()
+    )
+    return render_template(
+        "admin/rep.html",
+        questions=questions,
+        users=users,
+        bids=bids,
+        items=items,
+        flagged_items=flagged_items,
+    )
 
 
 @admin_bp.route("/rep/answer/<int:question_id>", methods=["POST"])

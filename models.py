@@ -186,6 +186,7 @@ class Item(db.Model):
     bid_increment: Mapped[float] = mapped_column(Float, default=1.0, nullable=False)
     image_url_override: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     image_data: Mapped[Optional[bytes]] = mapped_column(LONGBLOB, nullable=True)
+    ai_risk_level: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
     close_time: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     status: Mapped[str] = mapped_column(String(20), default="open", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)

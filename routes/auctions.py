@@ -581,8 +581,8 @@ def create():
         style_code = request.form.get("style_code", "").strip()
         description = request.form.get("description", "").strip()
 
-        if not all([title, brand, model_name, colorway, style_code, description]):
-            flash("All listing fields are required.", "error")
+        if not all([title, brand, model_name, colorway, description]):
+            flash("Title, brand, model, colorway, and description are required.", "error")
             return render_create_form(categories, selected_category)
 
         if close_time <= current_time():
@@ -608,6 +608,10 @@ def create():
                 flash(image_error, "error")
                 return render_create_form(categories, selected_category)
 
+        ai_risk_level = request.form.get("ai_risk_level", "").strip().lower() or None
+        if ai_risk_level not in {"low", "medium", "high", None}:
+            ai_risk_level = None
+
         item = Item(
             title=title,
             brand=brand,
@@ -625,6 +629,7 @@ def create():
             bid_increment=bid_increment,
             image_data=stored_image_data,
             close_time=close_time,
+            ai_risk_level=ai_risk_level,
         )
         db.session.add(item)
         db.session.flush()
@@ -646,7 +651,7 @@ def create():
             return render_create_form(categories, selected_category)
 
         flash("Auction listed successfully.", "success")
-        return redirect(url_for("search.browse"))
+        return redirect(url_for("auctions.item_detail", item_id=item.id))
 
     return render_create_form(categories, selected_category)
 

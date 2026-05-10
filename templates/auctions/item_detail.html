@@ -193,6 +193,20 @@
                 {% endif %}
             </div>
 
+            <!-- AI listing chatbot — answers buyer questions using listing context -->
+            <div class="card p-4 mt-4" id="ai-chat-section">
+                <div class="d-flex align-items-center gap-2 mb-3">
+                    <h5 class="fw-bold mb-0">Ask AI about this listing</h5>
+                    <span class="badge text-bg-light border badge-pill" style="font-size:0.72rem;">Powered by Claude</span>
+                </div>
+                <div id="chat-messages" class="mb-3" style="max-height:320px;overflow-y:auto;display:flex;flex-direction:column;gap:0.65rem;"></div>
+                <div class="input-group">
+                    <input type="text" id="chat-input" class="form-control" placeholder="Is this true to size? Does it come with the box?" maxlength="400">
+                    <button class="btn btn-primary" id="chat-send-btn" onclick="sendChatMessage()">Ask</button>
+                </div>
+                <div class="form-text mt-1">Answers are based on the listing description, Q&amp;A, and general sneaker knowledge.</div>
+            </div>
+
             <div class="card p-4 mt-4">
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <h5 class="fw-bold mb-0">Similar auctions from the last month</h5>
@@ -308,4 +322,58 @@
         </div>
     </div>
 </div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+const LISTING_ID = {{ item.id }};
+
+function appendChatBubble(text, role) {
+    const wrap = document.getElementById('chat-messages');
+    const div  = document.createElement('div');
+    const isUser = role === 'user';
+    div.style.cssText = [
+        'max-width:82%',
+        'padding:0.55rem 0.9rem',
+        'border-radius:0.9rem',
+        'font-size:0.88rem',
+        'line-height:1.5',
+        isUser ? 'align-self:flex-end' : 'align-self:flex-start',
+        isUser
+            ? 'background:var(--kb-accent);color:#fff;border-bottom-right-radius:0.2rem'
+            : 'background:rgba(15,23,42,0.06);color:#121826;border-bottom-left-radius:0.2rem',
+    ].join(';');
+    div.textContent = text;
+    wrap.appendChild(div);
+    wrap.scrollTop = wrap.scrollHeight;
+}
+
+function sendChatMessage() {
+    const input = document.getElementById('chat-input');
+    const btn   = document.getElementById('chat-send-btn');
+    const question = input.value.trim();
+    if (!question) return;
+
+    appendChatBubble(question, 'user');
+    input.value = '';
+    btn.disabled = true;
+    btn.textContent = '…';
+
+    fetch('/api/listing-chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question, listing_id: LISTING_ID }),
+    })
+    .then(r => r.json())
+    .then(data => {
+        appendChatBubble(data.answer || data.error || 'No answer returned.', 'ai');
+    })
+    .catch(() => appendChatBubble('Could not reach the AI right now. Try again shortly.', 'ai'))
+    .finally(() => { btn.disabled = false; btn.textContent = 'Ask'; });
+}
+
+// Allow Enter key to submit
+document.getElementById('chat-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChatMessage(); }
+});
+</script>
 {% endblock %}
